@@ -12,23 +12,28 @@ export function getDepositContract (signer: Signer, chainId: number): Contract {
 }
 
 async function maybeUpdateUrl (chainId: number): Promise<void> {
+    const relayerUrl = process.env.RELAYER_URL;
+    if (!relayerUrl) return;
+
     let depositContract: Contract;
     let registeredUrl: string;
     try {
-        const signer = await getSigner()
+        const signer = await getSigner();
         depositContract = getDepositContract(signer, chainId);
-
         registeredUrl = await depositContract.relayerUrl(await signer.getAddress());
-    } catch(e) {} // eslint-disable-line
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(`Unable to read the registered relayer URL on chain ${chainId}: ${message}`);
+        return;
+    }
 
-    const relayerUrl = process.env.RELAYER_URL
-
-    if (relayerUrl && registeredUrl && relayerUrl !== registeredUrl) {
+    if (registeredUrl && relayerUrl !== registeredUrl) {
         try {
             const tx = await depositContract.setRelayerUrl(relayerUrl);
-            console.log(`Updating relayer url to ${relayerUrl} at tx hash ${tx.hash}`);
-        } catch (e) {
-            console.log(`Error updating relayer url on ${chainId}: ${e.message || e.error || e}`);
+            console.log(`Updating relayer URL to ${relayerUrl} at transaction hash ${tx.hash}`);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            console.error(`Error updating relayer URL on chain ${chainId}: ${message}`);
         }
     }
 }
